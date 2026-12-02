@@ -6,8 +6,10 @@ answers 422 (not charged) for anything these checks let through.
 """
 from __future__ import annotations
 
+import ipaddress
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 from .errors import InvalidInput
 
@@ -18,6 +20,11 @@ _TICKER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-]{0,9}$")
 _CIK = re.compile(r"^[0-9]{1,10}$")
 _YEAR = re.compile(r"^[0-9]{4}$")
 _PAGES = re.compile(r"^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$")
+_BLOCKED_URL_HOSTS = frozenset({"localhost", "localhost.localdomain"})
+_BLOCKED_URL_TLDS = frozenset({
+    "localhost", "local", "localdomain", "internal", "intranet", "lan", "home",
+    "corp", "private", "invalid", "arpa", "onion",
+})
 
 
 def _text(name: str, value: Any, max_len: int, *, min_len: int = 1) -> str:
@@ -101,6 +108,21 @@ def pdf_extract_params(url: str, pages: str | None) -> dict[str, str]:
     u = _text("url", url, 2048)
     if not re.match(r"^https?://[^\s/]+", u, re.IGNORECASE):
         raise InvalidInput("url must be a public http(s) URL of a PDF")
+    parsed = urlsplit(u)
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host or host in _BLOCKED_URL_HOSTS or parsed.username or parsed.password:
+        raise InvalidInput("url must be a public http(s) URL of a PDF")
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        ip = None
+    if ip is not None:
+        if not ip.is_global:
+            raise InvalidInput("url must point to a public address, not a private or loopback IP")
+    else:
+        labels = host.split(".")
+        if len(labels) < 2 or labels[-1] in _BLOCKED_URL_TLDS:
+            raise InvalidInput("url must point to a public hostname")
     p = None
     if pages is not None:
         p = _text("pages", pages, 80).replace(" ", "")
