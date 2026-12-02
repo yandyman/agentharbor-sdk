@@ -11,7 +11,7 @@
       "default": "./src/index.js"
     },
     "./ai": {
-      "types\": \"./ai.d.ts\",
+      "types": "./ai.d.ts",
       "default": "./src/ai.js"
     },
     "./package.json": "./package.json"
