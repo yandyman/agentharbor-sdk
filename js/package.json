@@ -11,7 +11,7 @@
       "default": "./src/index.js"
     },
     "./ai": {
-      "types": "./ai.d.ts",
+      "types\": \"./ai.d.ts\",
       "default": "./src/ai.js"
     },
     "./package.json": "./package.json"
@@ -33,9 +33,9 @@
   "peerDependencies": {
     "@x402/evm": "^2.13.0",
     "@x402/fetch": "^2.13.0",
-    "ai": ">=5.0.0",
+    "ai": ">=5.0.52",
     "viem": "^2.0.0",
-    "zod": "^3.25.0 || ^4.0.0"
+    "zod": "^3.25.0 || ^4.6.6"
   },
   "peerDependenciesMeta": {
     "@x402/evm": { "optional": true },

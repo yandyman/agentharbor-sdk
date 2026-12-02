@@ -31,7 +31,7 @@ dependencies = ["httpx>=0.27"]
 [project.optional-dependencies]
 # x402[evm]: the EVM signer in the x402 SDK imports eth-abi, eth-utils and web3 as well as eth-account.
 x402 = ["x402[httpx,evm]>=2.13,<3", "eth-account>=0.13"]
-langchain = ["langchain-core>=0.3"]
+langchain = ["langchain-core>=0.3.85,!=1.0.*,!=1.1.*,!=1.2.*,!=1.3.0,!=1.3.1,!=1.3.2"]
 test = ["pytest>=8"]
 
 [project.urls]
