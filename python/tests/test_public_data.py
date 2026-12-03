@@ -66,6 +66,13 @@ def test_each_route_gets_its_query_parameters(method, args, kw, path, params):
     ("package_check", ("pip", "requests"), {}),
     ("package_check", ("pypi", ""), {}),
     ("pdf_extract", ("ftp://example.com/a.pdf",), {}),
+    ("pdf_extract", ("http://127.0.0.1/a.pdf",), {}),
+    ("pdf_extract", ("http://localhost/a.pdf",), {}),
+    ("pdf_extract", ("http://169.254.169.254/latest/meta-data",), {}),
+    ("pdf_extract", ("http://10.0.0.60/secret.pdf",), {}),
+    ("pdf_extract", ("http://[::1]/a.pdf",), {}),
+    ("pdf_extract", ("http://printer.local/a.pdf",), {}),
+    ("pdf_extract", ("https://user:pass@example.com/a.pdf",), {}),
     ("pdf_extract", ("https://example.com/a.pdf",), {"pages": "one"}),
 ])
 def test_bad_inputs_fail_before_any_request(method, args, kw):
