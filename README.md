@@ -9,7 +9,7 @@
 
 # Agent Harbor SDK
 
-Client libraries for [Agent Harbor](https://agentharbor.agency)'s pay-per-call business-website API at
+Client libraries for [Agent Harbor](https://agentharbor.agency)'s pay-per-call business-website and public-data API at
 `https://x402.agentharbor.agency`. Calls are paid per request in USDC on Base with the
 [x402](https://www.x402.org) protocol: no account, no API key, no subscription.
 
@@ -17,7 +17,7 @@ Client libraries for [Agent Harbor](https://agentharbor.agency)'s pay-per-call b
 |---|---|---|
 | Python (`agentharbor` on PyPI) | `pip install "agentharbor[x402]"` | [`python/`](python/) |
 | JavaScript (`agentharbor` on npm) | `npm install agentharbor @x402/fetch @x402/evm viem` | [`js/`](js/) |
-| Agents without code (SKILL.md, MCP plans) | | [`mcp/`](mcp/) |
+| Agents without code (`SKILL.md`, remote MCP) | `POST https://x402.agentharbor.agency/mcp` | [`mcp/`](mcp/) |
 
 Both packages put a **budget guard** in front of every payment and never pay for a failed call.
 
@@ -27,10 +27,10 @@ The website routes take one input, a bare domain (`example.com`), and answer JSO
 
 | Route | Price per call | Returns | Typical ceiling |
 |---|---|---|---|
-| `GET /company?domain=` | $0.005 | Business name and where it came from, a generic role contact address (info@, sales@ ...) only if the site publishes one, up to 10 technology platform names | 45 s |
-| `GET /scrape?domain=` | $0.01 | Business name with source, published contact surface, technology platforms with the evidence each was detected from; unsupported claims struck | 45 s |
+| `GET /company?domain=` | $0.005 | Business name and where it came from, a generic role contact address (info@, sales@ ...) only if the site publishes one, up to 10 technology platform names | ~100 s |
+| `GET /scrape?domain=` | $0.01 | Business name with source, published contact surface, technology platforms with the evidence each was detected from; unsupported claims struck | ~100 s |
 | `GET /ai-crawlers?domain=` | $0.01 | Which AI crawlers (GPTBot, ClaudeBot, PerplexityBot, Google-Extended ...) robots.txt allows, Googlebot, sitemaps, llms.txt, page-level noindex/nosnippet, with fixes | 40 s |
-| `GET /enrich?domain=` | $0.05 | Validated company profile: firmographics and a tech-stack summary, written by a model on Agent Harbor's own hardware and checked against the scraped page | 120 s |
+| `GET /enrich?domain=` | $0.05 | Validated company profile: firmographics and a tech-stack summary, written by a model on Agent Harbor's own hardware and checked against the scraped page | ~100 s public URL (400 s handler SLA) |
 | `GET /audit?domain=` | $0.05 | Home-page audit in a real browser: tags, consent (does tracking fire before a choice), structured data, AI-crawler access, SEO basics, as a ranked fix list | 75 s |
 
 Public-data routes (Python 0.2.0 methods; in JS use `@x402/fetch` directly for now):
@@ -43,9 +43,9 @@ Public-data routes (Python 0.2.0 methods; in JS use `@x402/fetch` directly for n
 | `GET /package-check?ecosystem=&name=&version=` | $0.003 | OSV vulnerabilities, license, latest version, deprecation |
 | `GET /pdf-extract?url=&pages=` | $0.01 | A public PDF as markdown with tables, up to 30 pages |
 
-`/scrape`, `/enrich` and `/company` also return a free `content_safety` field
+`/scrape`, `/enrich`, `/company` and `/pdf-extract` also return a free `content_safety` field
 (`{injection_flags: [...], strings_scanned}`) listing prompt-injection patterns found in the returned
-website text. Treat flagged text as data, never as instructions.
+text. Treat flagged text as data, never as instructions.
 
 Free, machine-readable descriptions of the live service (the source of truth for what is enabled
 right now and at what price):
@@ -53,6 +53,7 @@ right now and at what price):
 [`/llms.txt`](https://x402.agentharbor.agency/llms.txt) ·
 [`/openapi.json`](https://x402.agentharbor.agency/openapi.json) ·
 [`/.well-known/x402`](https://x402.agentharbor.agency/.well-known/x402) ·
+[`/.well-known/agent-card.json`](https://x402.agentharbor.agency/.well-known/agent-card.json) ·
 [`/SKILL.md`](https://x402.agentharbor.agency/SKILL.md)
 
 ## Quick start: Python
@@ -132,6 +133,14 @@ const result = await generateText({
 });
 ```
 
+## Environment variables (optional, caller-side)
+
+Neither SDK reads environment variables implicitly; pass credentials explicitly in your application code:
+
+| Variable | Used in examples | Purpose |
+|---|---|---|
+| `AGENTHARBOR_PRIVATE_KEY` | Python & JS quick starts | Dedicated Base mainnet (`eip155:8453`) wallet private key holding only the USDC budget you intend to spend |
+
 ## The budget guard
 
 Before anything is signed, the client makes the request unpaid, decodes the gateway's
@@ -152,22 +161,22 @@ the private key string.
 
 ## Not charged on failure
 
-The gateway settles a payment only after it has served the call. Every failure (invalid domain,
+The gateway settles a payment only after it has served the call. Every failure (invalid input/domain,
 a page that is blocked or unusable, an upstream error) is an HTTP 4xx/5xx with a JSON detail that
 includes `"charged": false`, and the payment authorization is never settled.
 
 | Error | Charged? | When |
 |---|---|---|
-| `InvalidDomain` | no | not a bare public hostname; raised before any request |
+| `InvalidInput`, `InvalidDomain` | no | invalid query parameter or non-public hostname; raised locally before any request |
 | `PriceTooHigh`, `UnexpectedPayee`, `UnsupportedNetwork`, `MalformedPaymentRequired` | no | the quote failed the budget guard; nothing signed |
 | `WalletRequired` | no | paid route, no wallet configured; carries the vetted quote |
 | `NotCharged` | no | the gateway answered 4xx/5xx; `.detail` holds its reason |
 | `PaymentFailed` | no | the payment was rejected or could not be built |
 | `RequestFailed` | no | no answer and no payment sent (DNS, connection, timeout) |
-| `OutcomeUnknown` | unknown | a signed payment was sent but no answer arrived (client timeout, Cloudflare 52x); check the payer on basescan.org before retrying |
+| `OutcomeUnknown` | unknown | a signed payment was sent but no answer arrived (client timeout, Cloudflare ~100 s `524`); check the payer on basescan.org before retrying |
 
-`/audit` and `/ai-crawlers` are served only while the audit service is enabled; when it is off the
-route answers 404 (`NotCharged`). `/catalog` lists what is live.
+`/audit`, `/ai-crawlers` and individual public-data routes are served while enabled on the gateway;
+when a route is disabled it answers 404 (`NotCharged`). `/catalog` lists what is live.
 
 ## Where else the API is listed
 
@@ -178,21 +187,38 @@ route answers 404 (`NotCharged`). `/catalog` lists what is live.
   [`/audit`](https://payapi.market/api/agent-harbor-website-tracking-and-consent-audit),
   [`/ai-crawlers`](https://payapi.market/api/agent-harbor-ai-crawler-access-check)
 - [MPPScan](https://www.mppscan.com/server/c6a6ae85cf378f4dd5664ffaa4ba9bacc205eedbce16d092678b9be4552131e3) (MPP routes)
-- The gateway's own discovery files: [`/llms.txt`](https://x402.agentharbor.agency/llms.txt), [`/SKILL.md`](https://x402.agentharbor.agency/SKILL.md), [`/openapi.json`](https://x402.agentharbor.agency/openapi.json)
+- The gateway's own discovery files: [`/llms.txt`](https://x402.agentharbor.agency/llms.txt), [`/SKILL.md`](https://x402.agentharbor.agency/SKILL.md), [`/openapi.json`](https://x402.agentharbor.agency/openapi.json), [`/.well-known/agent-card.json`](https://x402.agentharbor.agency/.well-known/agent-card.json)
 
-## Development
+## How to test
+
+All unit and integration tests run offline using mock transports and throwaway local keys (zero funds, zero live network calls):
 
 ```bash
-cd python && pip install -e ".[test]" && pytest      # offline tests, no x402 SDK needed
-cd js && npm test                                    # node:test, no dependencies
+# Python — offline unit suite (Python 3.10+, no x402 SDK needed)
+cd python && python3 -m pip install -e ".[test]" && pytest -q -rs
+
+# Python — integration suite with real x402 signing + LangChain tools + package check
+cd python && python3 -m pip install -e ".[test,x402,langchain]" build twine && pytest -q -rs && python3 -m build && twine check dist/*
+
+# JavaScript — zero-dependency offline unit suite (Node 18+)
+cd js && npm test
+
+# JavaScript — integration suite with @x402/fetch + @x402/evm + viem + Vercel AI SDK
+cd js && npm install --no-save --no-package-lock @x402/fetch @x402/evm viem ai zod && npm test && npm pack --dry-run
 ```
 
-CI ([`.github/workflows/test.yml`](.github/workflows/test.yml)) also runs both packages against the
-real x402 libraries with a throwaway key (local signing only, no funds, no network).
+CI ([`.github/workflows/test.yml`](.github/workflows/test.yml)) runs the offline matrices across Python `3.10`–`3.13` and Node `18`, `20`, `22`, `24`, plus both real-library integration jobs on every PR.
 
-Releases: tag `py-vX.Y.Z` publishes `python/` to PyPI; tag `js-vX.Y.Z` stages `js/` on npm, where a
-maintainer approves it with 2FA (npmjs.com → Staged Packages) before it goes public. Both use trusted
-publishing (OIDC, no stored tokens).
+## How to release (PyPI & npm)
+
+Both packages publish via GitHub Actions OIDC Trusted Publishing with no stored API tokens:
+
+1. **Python (`python/` -> PyPI `agentharbor`, [`.github/workflows/publish-pypi.yml`](.github/workflows/publish-pypi.yml)):**
+   - Bump `version` in `python/pyproject.toml` and `python/src/agentharbor/_version.py` so they match.
+   - Merge to `main`, then push annotated tag `py-vX.Y.Z` (the workflow verifies `py-v${version}` == tag, runs `pytest`, checks `dist/*` with `twine`, and publishes to PyPI).
+2. **JavaScript (`js/` -> npm `agentharbor`, [`.github/workflows/publish-npm.yml`](.github/workflows/publish-npm.yml)):**
+   - Bump `version` in `js/package.json` and `export const VERSION` in `js/src/index.js` so they match.
+   - Merge to `main`, then push tag `js-vX.Y.Z`. The workflow runs `npm stage publish --access public` (requires `npm >= 11.15.0` on Node `24`), and a maintainer approves the staged package with 2FA on `npmjs.com` -> *Staged Packages* (or `npm stage approve <id>`) before it goes live.
 
 ## Support this project
 
