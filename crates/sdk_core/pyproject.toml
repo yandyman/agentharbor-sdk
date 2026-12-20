@@ -1,0 +1,14 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "agentharbor-sdk-core"
+version = "0.1.0"
+description = "Optional pure-Rust validation helpers for agentharbor"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+
+[tool.maturin]
+features = ["pyo3/extension-module", "pyo3/abi3-py310"]
+module-name = "sdk_core"
