@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "sdk-wave2-core"
+version = "0.1.0"
+requires-python = ">=3.10"
+description = "Pure-Rust stress corpus, default-off shadow adapter helpers, and benchmark referee for agentharbor-sdk."
+
+[tool.maturin]
+features = ["pyo3/extension-module"]
+module-name = "sdk_wave2_core"
