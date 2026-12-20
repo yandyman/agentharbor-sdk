@@ -1,0 +1,14 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "sdk-wave3-core"
+version = "0.1.0"
+description = "Standalone pure-Rust PyO3 helper crate for agentharbor SDK Wave 3 (metadata, error taxonomy, pure LangChain helpers)."
+requires-python = ">=3.10"
+license = { text = "MIT" }
+
+[tool.maturin]
+module-name = "sdk_wave3_core"
+features = ["pyo3/extension-module"]
