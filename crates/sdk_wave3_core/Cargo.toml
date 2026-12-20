@@ -1,0 +1,17 @@
+[package]
+name = "sdk_wave3_core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Standalone pure-Rust PyO3 mirror of agentharbor SDK metadata, error taxonomy, and pure LangChain formatting helpers."
+
+[lib]
+name = "sdk_wave3_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
